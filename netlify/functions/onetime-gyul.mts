@@ -10,12 +10,9 @@ export default async (req: Request) => {
   const p: any = await getProduct(SP)
   const it0 = (p.items || [])[0] || {}
   if (u.searchParams.get("a") !== "set") return J({ name: p.sellerProductName, contents: (it0.contents || []).map((c: any) => [c.contentsType, (c.contentDetails || []).map((d: any) => d.detailType === "IMAGE" ? d.content : String(d.content).slice(0, 300))]) })
-  const drop = (u.searchParams.get("drop") || "").split(",").filter(Boolean).map(Number)
   for (const it of p.items || []) {
-    const imgs: string[] = []
-    for (const c of it.contents || []) for (const d of c.contentDetails || []) if (d.detailType === "IMAGE") imgs.push(d.content)
-    const keep = imgs.filter((_, i) => !drop.includes(i))
-    it.contents = [{ contentsType: "HTML", contentDetails: [{ content: NOTICE + keep.map((s) => `<img src="${s}" style="width:100%;max-width:860px;display:block;margin:0 auto" />`).join(""), detailType: "TEXT" }] }]
+    const rest = (it.contents || []).filter((c: any) => !(c.contentDetails || []).some((d: any) => String(d.content).includes("무농약 감귤 외관 안내")))
+    it.contents = [{ contentsType: "TEXT", contentDetails: [{ content: NOTICE, detailType: "TEXT" }] }, ...rest]
   }
   p.requested = true
   const r: any = await call("PUT", "/v2/providers/seller_api/apis/api/v1/marketplace/seller-products", "", p)
