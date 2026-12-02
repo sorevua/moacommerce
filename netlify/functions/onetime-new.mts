@@ -21,6 +21,7 @@ export default async (req: Request) => {
       const berry = mine.filter((p) => /킹스베리/.test(p.name)).map((p) => p.id)
       return J({ ids, started: await bg("lucky-register-background", { retry: true, batch: 2, productIds: ids, split: true, noRemote: berry, templateId: "16419735114", requestApproval: true, shipDays: 1, outboundShippingPlaceCode: 25572192, returnCenterCode: "1002729419", deliveryCompanyCode: "CJGLS" }) })
     }
+    if (a === "creg2") return J({ started: await bg("lucky-register-background", { retry: true, batch: 2, templateId: "16419735114", requestApproval: true, shipDays: 1, outboundShippingPlaceCode: 25572192, returnCenterCode: "1002729419", deliveryCompanyCode: "CJGLS", ...JSON.parse(u.searchParams.get("job") || "{}") }) })
     if (a === "cst") { const r: any = await st.get("lucky-reg", { type: "json" }); return J({ running: r.running, error: r.error, items: mine.map((p) => r.done?.[p.id]) }) }
     if (a === "link") return J({ started: await bg("lucky-register-background", { mode: "link", shipDays: 1 }) })
     if (a === "n") return J(await ncall((u.searchParams.get("m") || "GET") as any, u.searchParams.get("p") || "/", u.searchParams.get("q") || "", u.searchParams.get("b") ? JSON.parse(u.searchParams.get("b")!) : undefined))
