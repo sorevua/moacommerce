@@ -113,7 +113,7 @@ function box(m,W,r){const o=new Float32Array(W*W),t=new Float32Array(W*W);for(le
 function cut(im){const W=1000,c=document.createElement('canvas');c.width=W;c.height=W;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,W);
 const sc=Math.min(W/im.width,W/im.height)*0.94;const w=im.width*sc,h=im.height*sc;x.drawImage(im,(W-w)/2,(W-h)/2,w,h);
 const d=x.getImageData(0,0,W,W),p=d.data,bg=new Uint8Array(W*W),lum=k=>(p[k*4]*0.3+p[k*4+1]*0.59+p[k*4+2]*0.11),sat=k=>Math.max(p[k*4],p[k*4+1],p[k*4+2])-Math.min(p[k*4],p[k*4+1],p[k*4+2]);
-const isW=k=>lum(k)>150&&sat(k)<26;
+const isW=k=>lum(k)>138&&sat(k)<46;
 let border=0,bw=0;const q=[];for(let t=0;t<W;t++){for(const k of [t,(W-1)*W+t,t*W,t*W+W-1]){border++;if(lum(k)>225&&sat(k)<20){bw++;if(!bg[k]){bg[k]=1;q.push(k)}}}}
 if(bw/border<0.85)return null;
 while(q.length){const k=q.pop(),X=k%W,Y=(k/W)|0;for(const n of [X>0?k-1:-1,X<W-1?k+1:-1,Y>0?k-W:-1,Y<W-1?k+W:-1]){if(n>=0&&!bg[n]&&isW(n)){bg[n]=1;q.push(n)}}}
@@ -127,11 +127,12 @@ x.putImageData(d,0,0);let y2=y1;for(let k=0;k<W*W;k++){if(p[k*4+3]>20){const Y=(
 function hue(r,g,b){r/=255;g/=255;b/=255;const M=Math.max(r,g,b),m=Math.min(r,g,b);if(M==m)return 30;let h=M==r?(g-b)/(M-m):M==g?2+(b-r)/(M-m):4+(r-g)/(M-m);h*=60;return h<0?h+360:h}
 function bgStudio(x,av){const h=hue(...av);const g=x.createLinearGradient(0,0,0,1000);g.addColorStop(0,'hsl('+h+',55%,95%)');g.addColorStop(0.62,'hsl('+h+',48%,88%)');g.addColorStop(1,'hsl('+h+',42%,78%)');x.fillStyle=g;x.fillRect(0,0,1000,1000);
 const r=x.createRadialGradient(380,250,20,380,250,700);r.addColorStop(0,'rgba(255,255,255,0.75)');r.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=r;x.fillRect(0,0,1000,1000)}
-function bgWood(x){const R=rnd(7);const g=x.createLinearGradient(0,0,1000,1000);g.addColorStop(0,'#d9a66a');g.addColorStop(1,'#a8703d');x.fillStyle=g;x.fillRect(0,0,1000,1000);
-for(let i=0;i<46;i++){const y=i*22+R()*10;x.fillStyle='rgba(90,50,20,'+(0.04+R()*0.06)+')';x.fillRect(0,y,1000,2+R()*8)}
-for(let i=0;i<260;i++){let y=R()*1000;x.beginPath();x.moveTo(0,y);for(let X=0;X<=1000;X+=25){y+=(R()-0.5)*3;x.lineTo(X,y+Math.sin(X/90+i)*2)}x.strokeStyle='rgba(70,38,12,'+(0.05+R()*0.12)+')';x.lineWidth=0.6+R()*1.6;x.stroke()}
-for(let i=0;i<5;i++){const y=200*i+R()*60;x.fillStyle='rgba(60,30,10,0.18)';x.fillRect(0,y,1000,2)}
-const r=x.createRadialGradient(350,300,50,500,500,800);r.addColorStop(0,'rgba(255,235,200,0.45)');r.addColorStop(1,'rgba(40,20,5,0.35)');x.fillStyle=r;x.fillRect(0,0,1000,1000)}
+function bgWood(x){const R=rnd(11);const P=[['#9a6334','#7d4b24'],['#a86d3b','#86542b'],['#93602f','#734420'],['#a26a37','#80512a']];
+for(let i=0;i<4;i++){const g=x.createLinearGradient(0,0,0,1000);g.addColorStop(0,P[i][0]);g.addColorStop(1,P[i][1]);x.fillStyle=g;x.fillRect(i*250,0,250,1000);
+for(let j=0;j<70;j++){let X=i*250+R()*250;x.beginPath();x.moveTo(X,0);for(let y=0;y<=1000;y+=20){X+=(R()-0.5)*2.5;x.lineTo(X+Math.sin(y/80+j)*3,y)}x.strokeStyle='rgba(50,25,8,'+(0.08+R()*0.18)+')';x.lineWidth=0.7+R()*2.2;x.stroke()}
+for(let j=0;j<18;j++){let X=i*250+R()*250;x.beginPath();x.moveTo(X,0);for(let y=0;y<=1000;y+=20){X+=(R()-0.5)*2;x.lineTo(X,y)}x.strokeStyle='rgba(255,220,170,'+(0.05+R()*0.08)+')';x.lineWidth=1+R()*2;x.stroke()}
+x.fillStyle='rgba(35,15,3,0.55)';x.fillRect(i*250-2,0,4,1000)}
+const r=x.createRadialGradient(420,380,60,500,500,780);r.addColorStop(0,'rgba(255,225,170,0.38)');r.addColorStop(0.6,'rgba(255,200,140,0.05)');r.addColorStop(1,'rgba(20,8,0,0.45)');x.fillStyle=r;x.fillRect(0,0,1000,1000)}
 async function make(row,style){const im=await load(src(row.fid));const out=document.createElement('canvas');out.width=out.height=1000;const x=out.getContext('2d');const ct=cut(im);
 if(!ct){const s=Math.min(im.width,im.height);x.filter='brightness(1.06) contrast(1.08) saturate(1.22)';x.drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,1000,1000);x.filter='none';return out}
 if(style==='B')bgWood(x);else bgStudio(x,ct.avg);
