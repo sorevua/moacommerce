@@ -109,16 +109,21 @@ const rows=${JSON.stringify(rows)},save=${save},T=${JSON.stringify(tok)};
 const src=f=>"/.netlify/images?url="+encodeURIComponent("https://lh3.googleusercontent.com/d/"+f+"=s0")+"&w=1200&fm=png";
 function load(u){return new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>j('load');i.src=u})}
 function rnd(s){return()=>{s=(s*16807)%2147483647;return s/2147483647}}
+function box(m,W,r){const o=new Float32Array(W*W),t=new Float32Array(W*W);for(let y=0;y<W;y++){let s=0;for(let x=-r;x<W;x++){if(x+r<W)s+=m[y*W+x+r];if(x-r-1>=0)s-=m[y*W+x-r-1];if(x>=0)t[y*W+x]=s}}for(let x=0;x<W;x++){let s=0;for(let y=-r;y<W;y++){if(y+r<W)s+=t[(y+r)*W+x];if(y-r-1>=0)s-=t[(y-r-1)*W+x];if(y>=0)o[y*W+x]=s}}return o}
 function cut(im){const W=1000,c=document.createElement('canvas');c.width=W;c.height=W;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,W);
-const sc=Math.min(W/im.width,W/im.height);const w=im.width*sc,h=im.height*sc;x.drawImage(im,(W-w)/2,(W-h)/2,w,h);
-const d=x.getImageData(0,0,W,W),p=d.data,bg=new Uint8Array(W*W),isW=k=>{const r=p[k*4],g=p[k*4+1],b=p[k*4+2];return r>228&&g>228&&b>228&&Math.max(r,g,b)-Math.min(r,g,b)<22};
-let border=0,bw=0;const q=[];for(let t=0;t<W;t++){for(const k of [t,(W-1)*W+t,t*W,t*W+W-1]){border++;if(isW(k)){bw++;if(!bg[k]){bg[k]=1;q.push(k)}}}}
+const sc=Math.min(W/im.width,W/im.height)*0.94;const w=im.width*sc,h=im.height*sc;x.drawImage(im,(W-w)/2,(W-h)/2,w,h);
+const d=x.getImageData(0,0,W,W),p=d.data,bg=new Uint8Array(W*W),lum=k=>(p[k*4]*0.3+p[k*4+1]*0.59+p[k*4+2]*0.11),sat=k=>Math.max(p[k*4],p[k*4+1],p[k*4+2])-Math.min(p[k*4],p[k*4+1],p[k*4+2]);
+const isW=k=>lum(k)>150&&sat(k)<26;
+let border=0,bw=0;const q=[];for(let t=0;t<W;t++){for(const k of [t,(W-1)*W+t,t*W,t*W+W-1]){border++;if(lum(k)>225&&sat(k)<20){bw++;if(!bg[k]){bg[k]=1;q.push(k)}}}}
 if(bw/border<0.85)return null;
 while(q.length){const k=q.pop(),X=k%W,Y=(k/W)|0;for(const n of [X>0?k-1:-1,X<W-1?k+1:-1,Y>0?k-W:-1,Y<W-1?k+W:-1]){if(n>=0&&!bg[n]&&isW(n)){bg[n]=1;q.push(n)}}}
-const a=new Float32Array(W*W);for(let k=0;k<W*W;k++)a[k]=bg[k]?0:1;
-const b=new Float32Array(W*W);for(let y=1;y<W-1;y++)for(let X=1;X<W-1;X++){const k=y*W+X;b[k]=(a[k]*4+a[k-1]+a[k+1]+a[k-W]+a[k+W])/8}
-let x0=W,y0=W,x1=0,y1=0,sr=0,sg=0,sb=0,n=0;for(let k=0;k<W*W;k++){p[k*4+3]=Math.round(b[k]*255);if(b[k]>0.5){const X=k%W,Y=(k/W)|0;if(X<x0)x0=X;if(X>x1)x1=X;if(Y<y0)y0=Y;if(Y>y1)y1=Y;sr+=p[k*4];sg+=p[k*4+1];sb+=p[k*4+2];n++}}
-x.putImageData(d,0,0);return{c,x0,y0,x1,y1,avg:[sr/n,sg/n,sb/n]}}
+const R=6,F=(2*R+1)*(2*R+1);let fg=new Float32Array(W*W);for(let k=0;k<W*W;k++)fg[k]=bg[k]?0:1;
+let dl=box(fg,W,R);for(let k=0;k<W*W;k++)dl[k]=dl[k]>0?1:0;let er=box(dl,W,R);for(let k=0;k<W*W;k++)fg[k]=er[k]>=F-0.5?1:0;
+const sm=box(fg,W,1);
+let x0=W,y0=W,x1=0,y1=0,sr=0,sg=0,sb=0,n=0;
+for(let k=0;k<W*W;k++){const al=sm[k]/9;if(al>0.02){p[k*4+3]=Math.round(al*255);if(al>0.5){const X=k%W,Y=(k/W)|0;if(X<x0)x0=X;if(X>x1)x1=X;if(Y<y0)y0=Y;if(Y>y1)y1=Y;sr+=p[k*4];sg+=p[k*4+1];sb+=p[k*4+2];n++}}
+else{const L=lum(k),sa=Math.max(0,Math.min(0.55,(244-L)/110));p[k*4]=35;p[k*4+1]=22;p[k*4+2]=10;p[k*4+3]=Math.round(sa*255)}}
+x.putImageData(d,0,0);let y2=y1;for(let k=0;k<W*W;k++){if(p[k*4+3]>20){const Y=(k/W)|0;if(Y>y2)y2=Y}}return{c,x0,y0,x1,y1:y2,avg:[sr/n,sg/n,sb/n]}}
 function hue(r,g,b){r/=255;g/=255;b/=255;const M=Math.max(r,g,b),m=Math.min(r,g,b);if(M==m)return 30;let h=M==r?(g-b)/(M-m):M==g?2+(b-r)/(M-m):4+(r-g)/(M-m);h*=60;return h<0?h+360:h}
 function bgStudio(x,av){const h=hue(...av);const g=x.createLinearGradient(0,0,0,1000);g.addColorStop(0,'hsl('+h+',55%,95%)');g.addColorStop(0.62,'hsl('+h+',48%,88%)');g.addColorStop(1,'hsl('+h+',42%,78%)');x.fillStyle=g;x.fillRect(0,0,1000,1000);
 const r=x.createRadialGradient(380,250,20,380,250,700);r.addColorStop(0,'rgba(255,255,255,0.75)');r.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=r;x.fillRect(0,0,1000,1000)}
@@ -130,9 +135,7 @@ const r=x.createRadialGradient(350,300,50,500,500,800);r.addColorStop(0,'rgba(25
 async function make(row,style){const im=await load(src(row.fid));const out=document.createElement('canvas');out.width=out.height=1000;const x=out.getContext('2d');const ct=cut(im);
 if(!ct){const s=Math.min(im.width,im.height);x.filter='brightness(1.06) contrast(1.08) saturate(1.22)';x.drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,1000,1000);x.filter='none';return out}
 if(style==='B')bgWood(x);else bgStudio(x,ct.avg);
-const bw=ct.x1-ct.x0,bh=ct.y1-ct.y0,k=Math.min(860/bw,840/bh),dw=bw*k,dh=bh*k,dx=(1000-dw)/2,dy=(1000-dh)/2+25;
-const sh=x.createRadialGradient(500,dy+dh-10,10,500,dy+dh-10,dw*0.55);sh.addColorStop(0,'rgba(40,20,5,'+(style==='B'?0.45:0.28)+')');sh.addColorStop(1,'rgba(40,20,5,0)');x.save();x.translate(500,dy+dh-10);x.scale(1,0.18);x.translate(-500,-(dy+dh-10));x.fillStyle=sh;x.fillRect(0,0,1000,1000);x.restore();
-x.save();x.shadowColor='rgba(30,15,0,0.35)';x.shadowBlur=30;x.shadowOffsetY=14;x.filter='brightness(1.05) contrast(1.08) saturate(1.25)';x.drawImage(ct.c,ct.x0,ct.y0,bw,bh,dx,dy,dw,dh);x.restore();return out}
+const bw=ct.x1-ct.x0,bh=ct.y1-ct.y0,k=Math.min(880/bw,860/bh),dw=bw*k,dh=bh*k,dx=(1000-dw)/2,dy=(1000-dh)/2+20;x.save();x.filter='brightness(1.05) contrast(1.07) saturate(1.22)';x.drawImage(ct.c,ct.x0,ct.y0,bw,bh,dx,dy,dw,dh);x.restore();return out}
 (async()=>{for(const row of rows){const d=document.createElement('div');d.className='r';o.appendChild(d);d.innerHTML='<b>#'+row.i+' '+row.name+'</b>'+(save?'':'<img src="'+row.cm+'">');
 if(!row.fid){d.innerHTML+=' 사진없음';continue}
 try{for(const s of (save?[row.st||'A']:['A','B'])){const c=await make(row,s);d.appendChild(c);
