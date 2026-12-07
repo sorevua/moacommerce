@@ -41,7 +41,7 @@ async function units() {
   }
   return out.sort((a, b) => a.name.localeCompare(b.name))
 }
-export default async (req: Request) => {
+async function handle(req: Request): Promise<Response> {
   const u = new URL(req.url)
   const tok = Netlify.env.get("PHOTO_TOKEN") || ""
   if (!tok || u.searchParams.get("t") !== tok) return new Response("no", { status: 404 })
@@ -171,7 +171,23 @@ if(save){const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.9));const r=awai
       }
       return J(res)
     }
+    if (a === "units") return J((await units()).map((x, i) => ({ i, spid: x.spid, name: x.name, sfx: x.sfx })))
+    if (a === "review") {
+      const all = await units(), st = getStore({ name: "admin-settings", consistency: "strong" })
+      const m: any = (await st.get("photo-main2", { type: "json" })) || {}
+      const from = Number(u.searchParams.get("from") || 0), n = Number(u.searchParams.get("n") || 24)
+      let h = `<meta charset=utf-8><style>body{font:11px sans-serif;margin:4px;display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.c img{width:100%;aspect-ratio:1;object-fit:cover;display:block}</style>`
+      for (let i = from; i < Math.min(all.length, from + n); i++) { const x = all[i]; h += `<div class=c><img src="${m[x.spid] || ""}">#${i} ${x.name} ${x.sfx}</div>` }
+      return H(h)
+    }
     if (a === "saved") { const st = getStore({ name: "admin-settings", consistency: "strong" }); return J(await st.get("photo-main2", { type: "json" })) }
     return J({ ok: true })
   } catch (e: any) { return J({ err: String(e?.message || e).slice(0, 500) }) }
+}
+const CORS = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "content-type" }
+export default async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("", { headers: CORS })
+  const r = await handle(req)
+  const h = new Headers(r.headers); for (const [k, v] of Object.entries(CORS)) h.set(k, v)
+  return new Response(r.body, { status: r.status, headers: h })
 }
