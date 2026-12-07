@@ -5,7 +5,7 @@ import { luckyProducts } from "./_lib/luckyfresh.mts"
 const J = (x: any) => new Response(JSON.stringify(x), { headers: { "content-type": "application/json; charset=utf-8" } })
 const H = (x: string) => new Response(x, { headers: { "content-type": "text/html; charset=utf-8" } })
 const pub = () => getStore({ name: "public-images", consistency: "strong" })
-const SKIPN = /귤|고구마/
+const SKIPN = /고구마|제주담은/
 async function driveList(id: string) {
   const r = await fetch(`https://drive.google.com/embeddedfolderview?id=${id}#list`, { headers: { "accept-language": "ko" } })
   const html = await r.text()
