@@ -56,7 +56,7 @@ export default async (req: Request) => {
         const p = plist.find((x: any) => x.id === id); if (!p) throw new Error("행운 상품 목록에 없음")
         const d = reg.done?.[id]; if (!d?.ok) throw new Error("쿠팡 등록 정보 없음")
         if (!job.dry && (!Array.isArray(it.tags) || !it.tags.length || !Array.isArray(it.attrs) || !it.attrs.length)) throw new Error("태그·속성이 없어 등록하지 않음")
-        const base = clean(p.name)
+        const base = clean(it.name || p.name) // it.name: 네이버용 상품명을 따로 줄 때 (예: 인증번호가 없어 '무농약' 표기를 뺄 때)
         const opts = (p.options || []).filter((o: any) => o.status === "판매중").map((o: any) => ({ name: clean(`${o.name}${o.prefixName ? " " + o.prefixName : ""}`).slice(0, 25), price: job.margin ? naverPrice(Number(o.price) + Number(o.shippingFee || 0), Number(job.margin), cfg) : priceOf(Number(o.price) + Number(o.shippingFee || 0), cfg) }))
         if (!opts.length) throw new Error("판매중 옵션 없음")
         // 가격순으로 묶기: 네이버 옵션가 한도 (기본가 1만원 미만 ±100%, 1만원 이상 ±50%)

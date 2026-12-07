@@ -77,6 +77,8 @@ export default async (req: Request) => {
       const r: any = await ncall("GET", `/v2/products/origin-products/${no}`)
       const name = u.searchParams.get("name"); const tags = u.searchParams.get("tags") ? JSON.parse(String(u.searchParams.get("tags"))) : null
       if (name) { r.originProduct.name = name; if (r.smartstoreChannelProduct) r.smartstoreChannelProduct.channelProductName = name; r.originProduct.detailAttribute.seoInfo = { ...(r.originProduct.detailAttribute.seoInfo || {}), pageTitle: name, metaDescription: name } }
+      const prices = u.searchParams.get("prices") ? JSON.parse(String(u.searchParams.get("prices"))) : null
+      if (prices) { const oc = r.originProduct.detailAttribute.optionInfo.optionCombinations; const full = oc.map((o: any) => Number(prices[o.optionName1] ?? (r.originProduct.salePrice + o.price))); const min = Math.min(...full); r.originProduct.salePrice = min; oc.forEach((o: any, i: number) => (o.price = full[i] - min)) }
       if (tags) r.originProduct.detailAttribute.seoInfo = { ...(r.originProduct.detailAttribute.seoInfo || {}), sellerTags: tags }
       const w: any = await ncall("PUT", `/v2/products/origin-products/${no}`, "", { originProduct: r.originProduct, smartstoreChannelProduct: r.smartstoreChannelProduct })
       return J({ ok: true, r: JSON.stringify(w).slice(0, 300) })
