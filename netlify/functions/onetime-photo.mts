@@ -88,6 +88,58 @@ catch(e){d.textContent=s.spid+' 실패 '+e}}document.getElementById('s').textCon
 </script>`
       return H(h)
     }
+    if (a === "auto") {
+      // 실제 썸네일 사진의 흰 배경만 걷어내고(과일은 그대로) 직접 그린 배경 위에 올린다. A: 밝은 스튜디오, B: 나무 테이블
+      const all = await units()
+      const pickIdx: number[] = u.searchParams.get("idx") ? String(u.searchParams.get("idx")).split(",").map(Number) : Array.from({ length: Math.min(all.length, Number(u.searchParams.get("from") || 0) + Number(u.searchParams.get("n") || 8)) - Number(u.searchParams.get("from") || 0) }, (_, k) => k + Number(u.searchParams.get("from") || 0))
+      const styleOf: Record<string, string> = Object.fromEntries(String(u.searchParams.get("st") || "").split(",").filter(Boolean).map((x) => x.split(":")))
+      const save = u.searchParams.get("save") === "1"
+      const rows: any[] = []
+      for (const i of pickIdx) {
+        const x = all[i]; if (!x) continue
+        let cm = ""; if (!save) { try { cm = curMain(await getProduct(x.spid)) } catch {} }
+        const fs = await allFiles(x.folder)
+        const k = Number(u.searchParams.get("k" + i) ?? -1)
+        const f = (k >= 0 ? fs[k] : null) || fs.find((f) => /썸네일|대표|메인/.test(f.name)) || fs.find((f) => !/상세|인증/.test(f.name))
+        rows.push({ i, spid: x.spid, name: `${x.name} ${x.sfx}`, cm, fid: f?.id || "", st: styleOf[String(i)] || "" })
+      }
+      const h = `<meta charset=utf-8><style>body{font:12px sans-serif;margin:4px}.r{display:flex;gap:6px;align-items:flex-start;margin-bottom:6px}.r img,.r canvas{width:200px;height:200px;display:block;border:1px solid #ddd}b{display:block;width:110px}</style><div id=o></div><pre id=log></pre>
+<script>
+const rows=${JSON.stringify(rows)},save=${save},T=${JSON.stringify(tok)};
+const src=f=>"/.netlify/images?url="+encodeURIComponent("https://lh3.googleusercontent.com/d/"+f+"=s0")+"&w=1200&fm=png";
+function load(u){return new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>j('load');i.src=u})}
+function rnd(s){return()=>{s=(s*16807)%2147483647;return s/2147483647}}
+function cut(im){const W=1000,c=document.createElement('canvas');c.width=W;c.height=W;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,W);
+const sc=Math.min(W/im.width,W/im.height);const w=im.width*sc,h=im.height*sc;x.drawImage(im,(W-w)/2,(W-h)/2,w,h);
+const d=x.getImageData(0,0,W,W),p=d.data,bg=new Uint8Array(W*W),isW=k=>{const r=p[k*4],g=p[k*4+1],b=p[k*4+2];return r>228&&g>228&&b>228&&Math.max(r,g,b)-Math.min(r,g,b)<22};
+let border=0,bw=0;const q=[];for(let t=0;t<W;t++){for(const k of [t,(W-1)*W+t,t*W,t*W+W-1]){border++;if(isW(k)){bw++;if(!bg[k]){bg[k]=1;q.push(k)}}}}
+if(bw/border<0.85)return null;
+while(q.length){const k=q.pop(),X=k%W,Y=(k/W)|0;for(const n of [X>0?k-1:-1,X<W-1?k+1:-1,Y>0?k-W:-1,Y<W-1?k+W:-1]){if(n>=0&&!bg[n]&&isW(n)){bg[n]=1;q.push(n)}}}
+const a=new Float32Array(W*W);for(let k=0;k<W*W;k++)a[k]=bg[k]?0:1;
+const b=new Float32Array(W*W);for(let y=1;y<W-1;y++)for(let X=1;X<W-1;X++){const k=y*W+X;b[k]=(a[k]*4+a[k-1]+a[k+1]+a[k-W]+a[k+W])/8}
+let x0=W,y0=W,x1=0,y1=0,sr=0,sg=0,sb=0,n=0;for(let k=0;k<W*W;k++){p[k*4+3]=Math.round(b[k]*255);if(b[k]>0.5){const X=k%W,Y=(k/W)|0;if(X<x0)x0=X;if(X>x1)x1=X;if(Y<y0)y0=Y;if(Y>y1)y1=Y;sr+=p[k*4];sg+=p[k*4+1];sb+=p[k*4+2];n++}}
+x.putImageData(d,0,0);return{c,x0,y0,x1,y1,avg:[sr/n,sg/n,sb/n]}}
+function hue(r,g,b){r/=255;g/=255;b/=255;const M=Math.max(r,g,b),m=Math.min(r,g,b);if(M==m)return 30;let h=M==r?(g-b)/(M-m):M==g?2+(b-r)/(M-m):4+(r-g)/(M-m);h*=60;return h<0?h+360:h}
+function bgStudio(x,av){const h=hue(...av);const g=x.createLinearGradient(0,0,0,1000);g.addColorStop(0,'hsl('+h+',55%,95%)');g.addColorStop(0.62,'hsl('+h+',48%,88%)');g.addColorStop(1,'hsl('+h+',42%,78%)');x.fillStyle=g;x.fillRect(0,0,1000,1000);
+const r=x.createRadialGradient(380,250,20,380,250,700);r.addColorStop(0,'rgba(255,255,255,0.75)');r.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=r;x.fillRect(0,0,1000,1000)}
+function bgWood(x){const R=rnd(7);const g=x.createLinearGradient(0,0,1000,1000);g.addColorStop(0,'#d9a66a');g.addColorStop(1,'#a8703d');x.fillStyle=g;x.fillRect(0,0,1000,1000);
+for(let i=0;i<46;i++){const y=i*22+R()*10;x.fillStyle='rgba(90,50,20,'+(0.04+R()*0.06)+')';x.fillRect(0,y,1000,2+R()*8)}
+for(let i=0;i<260;i++){let y=R()*1000;x.beginPath();x.moveTo(0,y);for(let X=0;X<=1000;X+=25){y+=(R()-0.5)*3;x.lineTo(X,y+Math.sin(X/90+i)*2)}x.strokeStyle='rgba(70,38,12,'+(0.05+R()*0.12)+')';x.lineWidth=0.6+R()*1.6;x.stroke()}
+for(let i=0;i<5;i++){const y=200*i+R()*60;x.fillStyle='rgba(60,30,10,0.18)';x.fillRect(0,y,1000,2)}
+const r=x.createRadialGradient(350,300,50,500,500,800);r.addColorStop(0,'rgba(255,235,200,0.45)');r.addColorStop(1,'rgba(40,20,5,0.35)');x.fillStyle=r;x.fillRect(0,0,1000,1000)}
+async function make(row,style){const im=await load(src(row.fid));const out=document.createElement('canvas');out.width=out.height=1000;const x=out.getContext('2d');const ct=cut(im);
+if(!ct){const s=Math.min(im.width,im.height);x.filter='brightness(1.06) contrast(1.08) saturate(1.22)';x.drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,1000,1000);x.filter='none';return out}
+if(style==='B')bgWood(x);else bgStudio(x,ct.avg);
+const bw=ct.x1-ct.x0,bh=ct.y1-ct.y0,k=Math.min(860/bw,840/bh),dw=bw*k,dh=bh*k,dx=(1000-dw)/2,dy=(1000-dh)/2+25;
+const sh=x.createRadialGradient(500,dy+dh-10,10,500,dy+dh-10,dw*0.55);sh.addColorStop(0,'rgba(40,20,5,'+(style==='B'?0.45:0.28)+')');sh.addColorStop(1,'rgba(40,20,5,0)');x.save();x.translate(500,dy+dh-10);x.scale(1,0.18);x.translate(-500,-(dy+dh-10));x.fillStyle=sh;x.fillRect(0,0,1000,1000);x.restore();
+x.save();x.shadowColor='rgba(30,15,0,0.35)';x.shadowBlur=30;x.shadowOffsetY=14;x.filter='brightness(1.05) contrast(1.08) saturate(1.25)';x.drawImage(ct.c,ct.x0,ct.y0,bw,bh,dx,dy,dw,dh);x.restore();return out}
+(async()=>{for(const row of rows){const d=document.createElement('div');d.className='r';o.appendChild(d);d.innerHTML='<b>#'+row.i+' '+row.name+'</b>'+(save?'':'<img src="'+row.cm+'">');
+if(!row.fid){d.innerHTML+=' 사진없음';continue}
+try{for(const s of (save?[row.st||'A']:['A','B'])){const c=await make(row,s);d.appendChild(c);
+if(save){const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.9));const r=await fetch('?t='+T+'&a=save&spid='+row.spid,{method:'POST',body:b});log.textContent+=row.spid+' '+(await r.text())+'\\n'}}}catch(e){d.innerHTML+=' 실패 '+e}}log.textContent+='DONE'})();
+</script>`
+      return H(h)
+    }
     if (a === "save" && req.method === "POST") {
       const spid = String(u.searchParams.get("spid") || "").replace(/\D/g, "")
       const ab = await req.arrayBuffer()
