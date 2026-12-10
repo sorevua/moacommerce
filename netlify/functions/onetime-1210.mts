@@ -123,7 +123,7 @@ export default async (req: Request) => {
     if (a === "creg") {
       // reopen: 이미 등록된 상품에 새 묶음(parts)을 추가 등록할 때 done.ok 를 잠시 풀어 준다
       const job = JSON.parse(u.searchParams.get("job") || "{}")
-      for (const id of job.reopen || []) if (reg.done?.[id]) { reg.done[id].ok = false; reg.done[id].tries = 0; reg.done[id].error = "" }
+      for (const id of job.reopen || []) if (reg.done?.[id]) { const d = reg.done[id]; if (!d.parts || !Object.keys(d.parts).length) d.parts = { "": String(d.sellerProductId) }; d.ok = false; d.tries = 0; d.error = "" }
       if ((job.reopen || []).length) await st.setJSON("lucky-reg", reg)
       for (const [id, parts] of Object.entries<any>(job.parts || {})) { const p = pl.find((x) => x.id === id); for (const c of parts) if (!c.folder && !c.files) c.folder = p?.photoDriveLink }
       delete job.reopen
@@ -142,6 +142,13 @@ export default async (req: Request) => {
       const out: any[] = []
       for (const spid of d.sellerProductIds || [d.sellerProductId]) { const r: any = await updateProductContent(String(spid), { detailImages: urls }); out.push({ spid, r: String(r?.code || "") + " " + String(r?.message || "").slice(0, 80) }) }
       return J({ urls, out })
+    }
+    if (a === "find") { const re = new RegExp(String(u.searchParams.get("q"))); return J(pl.filter((p) => re.test(String(p.name))).map((p) => ({ id: p.id, name: p.name, reg: reg.done?.[p.id] ? { ok: reg.done[p.id].ok, parts: reg.done[p.id].parts, spid: reg.done[p.id].sellerProductId } : null }))) }
+    if (a === "fixparts") {
+      // 새 묶음 등록 때 원래 쿠팡 상품 번호가 기록에서 빠진 것을 되살린다: id, spid(원래), key(새 묶음 이름)
+      const id = String(u.searchParams.get("id")), d = reg.done?.[id]; if (!d) return J({ err: "없음" })
+      d.parts = { "": String(u.searchParams.get("spid")), ...(d.parts || {}) }; d.sellerProductIds = Object.values(d.parts); d.sellerProductId = d.sellerProductIds[0]
+      await st.setJSON("lucky-reg", reg); return J({ parts: d.parts })
     }
     if (a === "naver") {
       const job = JSON.parse(u.searchParams.get("job") || "{}")
