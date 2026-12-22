@@ -151,6 +151,7 @@ export default async (req: Request) => {
       const out: any[] = []
       for (const [id, d] of Object.entries<any>(nv.done || {})) {
         const p = pl.find((x) => x.id === id); if (!p) continue
+        if (u.searchParams.get("q") && !new RegExp(String(u.searchParams.get("q"))).test(String(p.name))) continue
         const supplyOf = (nm: string) => { const o = (p.options || []).find((o: any) => clean(`${o.name}${o.prefixName ? " " + o.prefixName : ""}`).slice(0, 25) === nm); return o ? Number(o.price) + Number(o.shippingFee || 0) : 0 }
         for (const [pname, part] of Object.entries<any>(d.parts || {})) {
           const r: any = await ncall("GET", `/v2/products/origin-products/${part.originProductNo}`)
