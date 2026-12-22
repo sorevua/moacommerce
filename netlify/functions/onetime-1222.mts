@@ -124,7 +124,8 @@ export default async (req: Request) => {
     }
     if (a === "creg") {
       // reopen: 이미 등록된 상품에 새 묶음(parts)을 추가 등록할 때 done.ok 를 잠시 풀어 준다
-      const job = JSON.parse(u.searchParams.get("job") || "{}")
+      const job = u.searchParams.get("preset") === "1222" ? JSON.parse(JSON.stringify(PRESET1222)) : JSON.parse(u.searchParams.get("job") || "{}")
+      if (job.productIds && !job.noRemote) job.noRemote = job.productIds
       for (const id of job.reopen || []) if (reg.done?.[id]) { const d = reg.done[id]; if (!d.parts || !Object.keys(d.parts).length) d.parts = { "": String(d.sellerProductId) }; d.ok = false; d.tries = 0; d.error = "" }
       if ((job.reopen || []).length) await st.setJSON("lucky-reg", reg)
       for (const [id, parts] of Object.entries<any>(job.parts || {})) { const p = pl.find((x) => x.id === id); for (const c of parts) if (!c.folder && !c.files) c.folder = p?.photoDriveLink }
@@ -181,3 +182,6 @@ export default async (req: Request) => {
     return J({ ok: true })
   } catch (e: any) { return J({ err: String(e?.message || e).slice(0, 500) }) }
 }
+
+// 12/22 신규 등록 묶음 (선물세트는 선물가방 유무, 생강은 알뜰·특품, 모과는 크기별로 나눠 쿠팡 '중복 옵션' 거절을 피한다)
+const PRESET1222: any = {"productIds": ["01MA48YWQV4MWQ6EJSW5TETQ8D", "01M9HDY8M8H2RSE646C39WYA3Q", "01MA0QNWMFX79PNQGN385B9MTD", "01M9HG40GBDXFQK73MC7BARNVR", "01M9HFKQK19RPQT7PAQS24ZF59", "01M9H995FCD02P4F4STAR6NBMG", "01M9T1N23P4Z793G87S11PR2VH", "01M9SYA2YA1E15JXADDBE63VBP", "01M9Y5XWNRZET0Y935S9WP8E4P", "01M9SCJ13KVQXBTYVDAVV57ZMW", "01MA40V4FM3G7B2SXWDP7J2NQW", "01M9HGJJAQ9JSYW10K2D68NJGC", "01M9HFT6MNRHGX4KGKTC2RV0Q6", "01M9HF88CRZE6JFB9F3QTYP4BH", "01M9HCH7H4571A4VD1XAD4Q20C", "01M9WSMDZRXNY1WCW6XT2KHQP3", "01M9WSAA2TF1RJM2M6PHZFBDP7", "01M9SW93DRY8CZ50THRXB4KRMN"], "parts": {"01MA40V4FM3G7B2SXWDP7J2NQW": [{"suffix": "", "match": "^(?!.*선물가방)", "name": "윈터프린스 선물세트"}, {"suffix": "가방", "match": "선물가방", "name": "윈터프린스 선물세트 선물가방 포함"}], "01M9HGJJAQ9JSYW10K2D68NJGC": [{"suffix": "", "match": "^(?!.*선물가방)", "name": "레드향 선물세트"}, {"suffix": "가방", "match": "선물가방", "name": "레드향 선물세트 선물가방 포함"}], "01M9HFT6MNRHGX4KGKTC2RV0Q6": [{"suffix": "", "match": "^(?!.*선물가방)", "name": "천혜향 선물세트"}, {"suffix": "가방", "match": "선물가방", "name": "천혜향 선물세트 선물가방 포함"}], "01M9HF88CRZE6JFB9F3QTYP4BH": [{"suffix": "", "match": "^(?!.*선물가방)", "name": "써니트 한라봉 선물세트"}, {"suffix": "가방", "match": "선물가방", "name": "써니트 한라봉 선물세트 선물가방 포함"}], "01M9HCH7H4571A4VD1XAD4Q20C": [{"suffix": "", "match": "^(?!.*선물가방)", "name": "홍미향 선물세트"}, {"suffix": "가방", "match": "선물가방", "name": "홍미향 선물세트 선물가방 포함"}], "01M9WSMDZRXNY1WCW6XT2KHQP3": [{"suffix": "알뜰", "match": "알뜰", "name": "세척생강 알뜰"}, {"suffix": "특품", "match": "특품", "name": "세척생강 특품"}], "01M9WSAA2TF1RJM2M6PHZFBDP7": [{"suffix": "알뜰", "match": "알뜰", "name": "흙생강 알뜰"}, {"suffix": "특품", "match": "특품", "name": "흙생강 특품"}], "01M9SW93DRY8CZ50THRXB4KRMN": [{"suffix": "소", "match": "^소", "name": "국내산 모과 소"}, {"suffix": "중", "match": "^중", "name": "국내산 모과 중"}, {"suffix": "대", "match": "^대", "name": "국내산 모과 대"}, {"suffix": "못난이", "match": "못난이", "name": "국내산 모과 못난이 혼합과"}]}, "batch": 6}
