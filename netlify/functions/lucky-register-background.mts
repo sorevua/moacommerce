@@ -128,10 +128,11 @@ export default async (req: Request) => {
     if (!v) { v = { id: crypto.randomUUID(), name: "행운프레시", status: "거래 중", kind: "B2B", lucky: true, products: [], sender: {}, order: { method: "API", cutoff: "09:30", prepay: true }, photoIds: [], listing: null, createdAt: new Date().toISOString() } }
     // 출고 소요일 일괄 변경: 등록된 모든 상품을 job.shipDays 일로 맞추고 다시 승인 요청
     if (job.mode === "ship") {
-      const days = Number(job.shipDays || 0); if (!days) throw new Error("shipDays 가 없습니다")
+      // job.addDays: 정해진 날수 대신, 상품마다 지금 출고 소요일에 하루(들)를 더한다 (2026-12-24: 배송 지연이 잦아 전체 +1일)
+      const add = Number(job.addDays || 0), days = Number(job.shipDays || 0); if (!days && !add) throw new Error("shipDays 가 없습니다")
       const notice = String(job.notice || "").trim(), tag = "lk-notice"
       const html = notice ? `<div class="${tag}" style="text-align:center;padding:18px 12px;font-size:18px;line-height:1.7;color:#222">${notice.split("\n").map((l) => l.replace(/[<>&]/g, "")).join("<br>")}</div>` : ""
-      const key = `${days}|${notice}`
+      const key = add ? `add${add}|${job.tag || ""}|${notice}` : `${days}|${notice}`
       const only: string[] = (job.productIds || []).map(String)
       for (const [pid, d] of Object.entries(st.done) as any) {
         if (!d.ok || d.shipKey === key || Date.now() - started > 11 * 60e3) continue
@@ -139,10 +140,13 @@ export default async (req: Request) => {
         if ((job.skipIds || []).includes(pid)) continue
         try {
           // 등급별로 나눠 올린 상품(sellerProductIds 여러 개)도 모두 바꾼다
+          let maxDay = 0
           for (const spid of (d.sellerProductIds?.length ? d.sellerProductIds : [d.sellerProductId]).map(String)) {
+          if (add && (d.shipSpDone || []).includes(`${key}#${spid}`)) continue // 이미 더한 묶음은 다시 더하지 않는다
           const cp: any = await getProduct(spid)
           for (const x of cp.items || []) {
-            x.outboundShippingTimeDay = days
+            x.outboundShippingTimeDay = add ? Math.max(1, Number(x.outboundShippingTimeDay || 1)) + add : days
+            maxDay = Math.max(maxDay, Number(x.outboundShippingTimeDay))
             if (html) {
               const rest = (x.contents || []).filter((c: any) => !JSON.stringify(c).includes(tag))
               x.contents = [{ contentsType: "TEXT", contentDetails: [{ content: html, detailType: "TEXT" }] }, ...rest]
@@ -151,13 +155,14 @@ export default async (req: Request) => {
           cp.requested = true
           const r: any = await call("PUT", "/v2/providers/seller_api/apis/api/v1/marketplace/seller-products", "", cp)
           if (!/SUCCESS/i.test(String(r?.code || ""))) throw new Error(JSON.stringify(r).slice(0, 220))
+          if (add) { d.shipSpDone = [...(d.shipSpDone || []).filter((k: string) => k.startsWith(key + "#")), `${key}#${spid}`]; await save() }
           }
-          d.shipDays = days; d.shipKey = key; delete d.shipError
+          d.shipDays = add ? (maxDay || Number(d.shipDays || 1) + add) : days; d.shipKey = key; delete d.shipError
         } catch (e: any) { d.shipError = String(e?.message || e).slice(0, 220) }
         await save()
       }
       const all = (Object.values(st.done) as any[]).filter((d) => d.ok)
-      st.running = false; st.ship = { days, done: all.filter((d) => d.shipKey === key).length, total: all.length }; await save()
+      st.running = false; st.ship = { days: add ? `+${add}` : days, done: all.filter((d) => d.shipKey === key).length, total: all.length }; await save()
       return
     }
     // 연결 단계: 승인된 상품의 쿠팡 옵션ID를 업체 상품에 넣는다 (주문 자동 연결). 출고 소요일이 다르면 고쳐서 다시 요청
