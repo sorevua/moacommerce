@@ -1,7 +1,7 @@
 // 임시 (2026-12-24): 반품(배송 멈춤) 원인 확인 — 쿠팡 주문·행운 주문의 발송 시각을 모아 보고, 행운 상품 출고 소요일을 하루씩 늘린다. 끝나면 지운다.
 import { getStore } from "@netlify/blobs"
 import { internalKey } from "./_lib/auth.mts"
-import { fetchOrdersheets } from "./_lib/coupang.mts"
+import { fetchOrdersheets, call, vendorId } from "./_lib/coupang.mts"
 import { luckyRecentOrders } from "./_lib/luckyfresh.mts"
 const J = (x: any) => new Response(JSON.stringify(x), { headers: { "content-type": "application/json; charset=utf-8" } })
 export default async (req: Request) => {
@@ -31,6 +31,18 @@ export default async (req: Request) => {
       const c: Record<string, number> = {}
       for (const d of Object.values<any>(reg.done)) if (d.ok) c[String(d.shipDays ?? "?")] = (c[String(d.shipDays ?? "?")] || 0) + 1
       return J({ c, ship: reg.ship, errs: Object.values<any>(reg.done).filter((d) => d.shipError).map((d) => d.name + ": " + d.shipError) })
+    }
+    if (a === "cc") {
+      // 쿠팡 고객센터가 넘긴 문의 (콜센터 문의) 목록
+      const kst = (o: number) => new Date(Date.now() + 9 * 3600e3 + o * 86400e3).toISOString().slice(0, 10)
+      const r: any = await call("GET", `/v2/providers/openapi/apis/api/v4/vendors/${vendorId()}/callCenterInquiries`, `vendorId=${vendorId()}&inquiryStartAt=${kst(-3)}&inquiryEndAt=${kst(0)}&partnerCounselingStatus=${u.searchParams.get("s") || "NONE"}&pageSize=30&pageNum=1`)
+      return J(r)
+    }
+    if (a === "ccreply") {
+      const id = String(u.searchParams.get("id")), parent = String(u.searchParams.get("p") || "")
+      const body: any = { vendorId: vendorId(), inquiryId: id, content: String(u.searchParams.get("c")), replyBy: String(u.searchParams.get("by") || ""), parentAnswerId: parent }
+      if (!u.searchParams.get("go")) return J(body)
+      return J(await call("POST", `/v2/providers/openapi/apis/api/v4/vendors/${vendorId()}/callCenterInquiries/${id}/replies`, "", body))
     }
     if (a === "plus") return J({ started: await bg("lucky-register-background", { mode: "ship", addDays: 1, tag: "1224" }) })
     return J({ err: "a?" })
