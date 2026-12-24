@@ -40,7 +40,7 @@ export default async (req: Request) => {
     }
     if (a === "ccreply") {
       const id = String(u.searchParams.get("id")), parent = String(u.searchParams.get("p") || "")
-      const body: any = { vendorId: vendorId(), inquiryId: id, content: String(u.searchParams.get("c")), replyBy: String(u.searchParams.get("by") || Netlify.env.get("COUPANG_WING_ID") || ""), parentAnswerId: parent }
+      const body: any = { vendorId: vendorId(), inquiryId: id, content: String(u.searchParams.get("c")), replyBy: String(u.searchParams.get("by") || Netlify.env.get("COUPANG_WING_ID") || ""), parentAnswerId: Number(parent) }
       if (!u.searchParams.get("go")) return J(body)
       return J(await call("POST", `/v2/providers/openapi/apis/api/v4/vendors/${vendorId()}/callCenterInquiries/${id}/replies`, "", body))
     }
