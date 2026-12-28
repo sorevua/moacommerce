@@ -84,6 +84,29 @@ export default async (req: Request) => {
       }
       return J(out)
     }
+    if (a === "vend") { const v: any = await vendors.get(String(u.searchParams.get("id") || "jeju-dameun"), { type: "json" }); return J({ ...v, order: { ...v?.order, columns: undefined } }) }
+    if (a === "nvsearch") {
+      // 네이버 상품 목록 (이름에 q 가 들어간 것)
+      const re = new RegExp(String(u.searchParams.get("q") || "."))
+      const out: any[] = []
+      for (let page = 1; page <= 6; page++) {
+        const r: any = await ncall("POST", "/v1/products/search", "", { page, size: 50 })
+        for (const c of r?.contents || []) for (const ch of c.channelProducts || []) if (re.test(String(ch.name))) out.push({ no: c.originProductNo, ch: ch.channelProductNo, name: ch.name, st: ch.statusType, price: ch.salePrice, stock: ch.stockQuantity })
+        if (!r?.contents?.length || page >= (r.totalPages || 1)) break
+      }
+      return J(out)
+    }
+    if (a === "nvcancel") {
+      // 네이버 판매 취소 (품절): ids = 상품주문번호들, go=1 이면 실제로
+      const out: any[] = []
+      for (const id of String(u.searchParams.get("ids") || "").split(",").filter(Boolean)) {
+        if (!go) { out.push({ id, dry: true }); continue }
+        const r: any = await ncall("POST", `/v1/pay-order/seller/product-orders/${id}/claim/cancel/request`, "", { cancelReason: "SOLD_OUT" }).catch((e: any) => ({ err: String(e?.message || e) }))
+        out.push({ id, r: JSON.stringify(r).slice(0, 300) })
+      }
+      return J(out)
+    }
+    if (a === "nvget") { const r: any = await ncall("GET", `/v2/products/origin-products/${u.searchParams.get("no")}`); const op = r.originProduct; return J({ name: op.name, status: op.statusType, price: op.salePrice, stock: op.stockQuantity, leaf: op.leafCategoryId, images: op.images, opts: op.detailAttribute?.optionInfo, delivery: op.deliveryInfo, detailLen: String(op.detailContent || "").length, detail: String(op.detailContent || "").slice(0, 3000), attrs: op.detailAttribute?.productAttributes, origin: op.detailAttribute?.originAreaInfo, seo: op.detailAttribute?.seoInfo, tags: op.detailAttribute?.seoInfo?.sellerTags, notice: op.detailAttribute?.productInfoProvidedNotice, ch: r.smartstoreChannelProduct }) }
     if (a === "nvlist") { const nv: any = (await st.get("lucky-naver", { type: "json" })) || { done: {} }; return J(Object.entries<any>(nv.done || {}).map(([id, d]) => ({ id, parts: Object.fromEntries(Object.entries<any>(d.parts || {}).map(([k, v]) => [k, v.originProductNo])) }))) }
     if (a === "jeju") {
       // 제주담은귤(농가 직송) 네이버 주문: 업체 연결 + 발주서에 들어갈 값
