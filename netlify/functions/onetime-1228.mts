@@ -3,7 +3,8 @@ import { getStore } from "@netlify/blobs"
 import { internalKey } from "./_lib/auth.mts"
 import { luckyProducts } from "./_lib/luckyfresh.mts"
 import { getProduct, changePrice, stopSale, updateProductContent } from "./_lib/coupang.mts"
-import { ncall, syncNaverOrders } from "./_lib/naver.mts"
+import { ncall, syncNaverOrders, naverUploadImage } from "./_lib/naver.mts"
+import { fetchOrdersheets } from "./_lib/coupang.mts"
 import { luckyPlaceOrder, luckyWallet } from "./_lib/luckyfresh.mts"
 const clean = (x: string) => String(x || "").replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}✅]/gu, "").replace(/맛없으면\s*환불/g, "").replace(/\s{2,}/g, " ").trim()
 const J = (x: any) => new Response(JSON.stringify(x), { headers: { "content-type": "application/json; charset=utf-8" } })
@@ -107,6 +108,42 @@ export default async (req: Request) => {
       return J(out)
     }
     if (a === "nvget") { const r: any = await ncall("GET", `/v2/products/origin-products/${u.searchParams.get("no")}`); const op = r.originProduct; return J({ name: op.name, status: op.statusType, price: op.salePrice, stock: op.stockQuantity, leaf: op.leafCategoryId, images: op.images, opts: op.detailAttribute?.optionInfo, delivery: op.deliveryInfo, detailLen: String(op.detailContent || "").length, detail: String(op.detailContent || "").slice(0, 3000), attrs: op.detailAttribute?.productAttributes, origin: op.detailAttribute?.originAreaInfo, seo: op.detailAttribute?.seoInfo, tags: op.detailAttribute?.seoInfo?.sellerTags, notice: op.detailAttribute?.productInfoProvidedNotice, ch: r.smartstoreChannelProduct }) }
+    if (a === "cpstop") {
+      // 쿠팡 옵션 판매중지 (품절): ids = vendorItemId 들
+      const out: any[] = []
+      for (const id of String(u.searchParams.get("ids") || "").split(",").filter(Boolean)) { const r: any = go ? await stopSale(id).catch((e: any) => ({ err: String(e?.message || e) })) : { dry: true }; out.push({ id, r: JSON.stringify(r).slice(0, 120) }) }
+      return J(out)
+    }
+    if (a === "cporders") {
+      const out: any[] = []
+      for (const s2 of ["ACCEPT", "INSTRUCT"]) for (const x of await fetchOrdersheets(s2, -7).catch(() => [])) out.push({ st: s2, box: x.shipmentBoxId, orderId: x.orderId, ordered: x.orderedAt, item: (x.orderItems || []).map((i: any) => i.vendorItemName + " #" + i.vendorItemId).join(" / ") })
+      return J(out)
+    }
+    if (a === "nvcreate") {
+      const cfgN: any = await st.get("settings", { type: "json" })
+      // 제주담은귤 가성비 노지감귤: 옐로향 5kg 상품(배송·반품·고시 정보)을 틀로 새 상품을 만든다. imgs = 대표사진, 추가사진…(공개 주소), det = 상세 사진들
+      const t: any = await ncall("GET", "/v2/products/origin-products/13814609279")
+      const op = JSON.parse(JSON.stringify(t.originProduct))
+      const up = async (list: string) => { const r: string[] = []; for (const x of list.split(",").filter(Boolean)) r.push(await naverUploadImage(x, `nj-${r.length}.jpg`)); return r }
+      const imgs = await up(String(u.searchParams.get("imgs") || "")), det = await up(String(u.searchParams.get("det") || ""))
+      if (!imgs.length) return J({ err: "사진 없음" })
+      const opts = [["5kg 혼합과 (2S~2L 소과~로얄과~중대과)", 16000], ["5kg 중대과 (L~2L 대과 위주)", 9000], ["10kg 혼합과 (2S~2L 소과~로얄과~중대과)", 25000], ["10kg 중대과 (L~2L 대과 위주)", 14000]].map(([n, s3]) => ({ n: String(n), p: priceOf(Number(s3), cfgN) }))
+      const min = Math.min(...opts.map((o) => o.p))
+      const name = "제주 노지감귤 가성비 산지직송 감귤 5kg 10kg 혼합과 중대과"
+      op.name = name; op.statusType = "SALE"; op.salePrice = min; op.stockQuantity = 3996
+      op.images = { representativeImage: { url: imgs[0] }, optionalImages: imgs.slice(1).map((x) => ({ url: x })) }
+      op.detailAttribute.optionInfo = { optionCombinationSortType: "CREATE", optionCombinationGroupNames: { optionGroupName1: "옵션 선택" }, optionCombinations: opts.map((o) => ({ stockQuantity: 999, price: o.p - min, usable: true, optionName1: o.n })), useStockManagement: true }
+      op.detailAttribute.productAttributes = (op.detailAttribute.productAttributes || []).filter((x: any) => x.attributeSeq !== 10020581 && x.attributeSeq !== 10014353)
+      const f = op.detailAttribute.productInfoProvidedNotice.food
+      Object.assign(f, { foodItem: "노지감귤", weight: "5kg / 10kg (옵션별, 박스 포함 중량)", productComposition: "제주 노지감귤 1박스 (선택 옵션별 중량·크기 상이)" })
+      op.detailAttribute.seoInfo = { pageTitle: name, metaDescription: "제주 서귀포 농가에서 바로 보내는 가성비 노지감귤. 5kg·10kg, 혼합과·중대과.", sellerTags: [{ code: 11189, text: "제주감귤" }, { code: 8512, text: "산지직송" }, { code: 11810, text: "제철과일" }, { code: 339357, text: "제주도감귤" }, { code: 306195, text: "당도높은" }] }
+      const row = (k: string, v: string) => `<tr><th style="width:28%;text-align:left;padding:14px 10px;border-bottom:1px solid #e3cdb4;color:#b4511f;font-size:16px">${k}</th><td style="padding:14px 10px;border-bottom:1px solid #e3cdb4;color:#4a3a30;font-size:16px;line-height:1.6">${v}</td></tr>`
+      op.detailContent = `<div style="text-align:center">${det.map((x) => `<img src="${x}" style="width:100%;max-width:860px;display:block;margin:0 auto" />`).join("")}<div style="max-width:860px;margin:0 auto;background:#f3e6d6;padding:36px 28px;box-sizing:border-box;text-align:left"><h3 style="margin:0 0 18px;font-size:26px;color:#3b2416">상품 안내</h3><table style="width:100%;border-collapse:collapse;border-top:1px solid #e3cdb4"><tbody>${row("혼합과", "2S~2L 크기가 섞여 들어갑니다 (소과~로얄과~중대과).")}${row("중대과", "L~2L, 큼직한 대과 위주로 담습니다.")}${row("산지", "제주특별자치도 서귀포시 남원읍 농가에서 직접 포장·발송합니다.")}${row("중량 기준", "표기된 중량은 상자를 포함한 무게입니다.")}${row("보관", "받으시면 바로 상자를 열어 상태를 확인하고, 서늘한 곳이나 냉장 보관해 주세요.")}${row("안내", "노지감귤 특성상 껍질에 흠집·얼룩이 있을 수 있고 크기·당도에 차이가 있습니다. 파손·변질은 수령 후 24시간 안에 사진과 함께 문의해 주세요.")}</tbody></table></div></div>`
+      const ch = { ...t.smartstoreChannelProduct, channelProductName: name }
+      if (!go) return J({ name, opts, min, imgs, det: det.length })
+      const r: any = await ncall("POST", "/v2/products", "", { originProduct: op, smartstoreChannelProduct: ch }).catch((e: any) => ({ err: String(e?.message || e) }))
+      return J({ name, opts, r })
+    }
     if (a === "nvlist") { const nv: any = (await st.get("lucky-naver", { type: "json" })) || { done: {} }; return J(Object.entries<any>(nv.done || {}).map(([id, d]) => ({ id, parts: Object.fromEntries(Object.entries<any>(d.parts || {}).map(([k, v]) => [k, v.originProductNo])) }))) }
     if (a === "jeju") {
       // 제주담은귤(농가 직송) 네이버 주문: 업체 연결 + 발주서에 들어갈 값
