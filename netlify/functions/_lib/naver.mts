@@ -55,8 +55,10 @@ export async function ncall(method: "GET" | "POST" | "PUT" | "PATCH", path: stri
 
 // 최근 변경된 주문 (기본 24시간)
 export async function changedOrders(hours = 24) {
-  const from = new Date(Date.now() - hours * 3600e3 + 9 * 3600e3).toISOString().replace("Z", "+09:00")
-  return ncall("GET", "/v1/pay-order/seller/product-orders/last-changed-statuses", `lastChangedFrom=${encodeURIComponent(from)}`)
+  const iso = (t: number) => new Date(t + 9 * 3600e3).toISOString().replace("Z", "+09:00")
+  // 2026-12-28: 끝 시각을 안 주면 네이버가 '시작+24시간'까지만 돌려줘서 최근 1시간 주문이 빠졌다 → 끝을 지금으로 (최대 24시간 범위)
+  const now = Date.now(), from = now - Math.min(hours, 24) * 3600e3
+  return ncall("GET", "/v1/pay-order/seller/product-orders/last-changed-statuses", `lastChangedFrom=${encodeURIComponent(iso(from))}&lastChangedTo=${encodeURIComponent(iso(now))}`)
 }
 
 // ---------- 주문 수집 ----------
