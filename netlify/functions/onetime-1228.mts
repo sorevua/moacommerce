@@ -172,7 +172,7 @@ export default async (req: Request) => {
         for (const spid of d.sellerProductIds || [d.sellerProductId]) {
           const g: any = await getProduct(String(spid))
           for (const it of g.items || []) {
-            const opt = (d.options || []).find((x: any) => String(it.itemName || "").includes(String(x.name).slice(0, 20)))
+            const opt = (d.options || []).find((x: any) => String(it.itemName || "").trim() === String(x.name).trim()) // 정확히 같은 이름만 (11팩이 1팩에 잘못 붙는 문제 방지)
             const o = opt && byId.get(opt.id); if (!o) continue
             const supply = Number(o.price) + Number(o.shippingFee || 0), target = priceOf(supply, cfg), cur = Number(it.salePrice)
             const lower = o.status === "판매중" && cur > target * 1.1
