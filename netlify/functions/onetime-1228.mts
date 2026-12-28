@@ -136,7 +136,7 @@ export default async (req: Request) => {
       const up = async (list: string) => { const r: string[] = []; for (const x of list.split(",").filter(Boolean)) r.push(await naverUploadImage(x, `nj-${r.length}.jpg`)); return r }
       const imgs = await up(String(u.searchParams.get("imgs") || "")), det = await up(String(u.searchParams.get("det") || ""))
       if (!imgs.length) return J({ err: "사진 없음" })
-      const opts = [["5kg 혼합과 (2S~2L 소과~로얄과~중대과)", 16000], ["5kg 중대과 (L~2L 대과 위주)", 9000], ["10kg 혼합과 (2S~2L 소과~로얄과~중대과)", 25000], ["10kg 중대과 (L~2L 대과 위주)", 14000]].filter(([n]) => String(n).startsWith(String(u.searchParams.get("kg") || "5") + "kg")).map(([n, s3]) => ({ n: String(n), p: priceOf(Number(s3), cfgN) }))
+      const opts = [["5kg 혼합과 (2S~2L)", 16000], ["5kg 중대과 (L~2L 대과)", 9000], ["10kg 혼합과 (2S~2L)", 25000], ["10kg 중대과 (L~2L 대과)", 14000]].filter(([n]) => String(n).startsWith(String(u.searchParams.get("kg") || "5") + "kg")).map(([n, s3]) => ({ n: String(n), p: priceOf(Number(s3), cfgN) }))
       // 네이버는 옵션 추가금이 기본가의 -50%~+50% 안이어야 해서 5kg·10kg 상품을 따로 만든다 (기본가 = 비싼 옵션)
       const min = Math.max(...opts.map((o) => o.p))
       const name = `제주 노지감귤 가성비 산지직송 감귤 ${u.searchParams.get("kg") || "5"}kg 혼합과 중대과`
