@@ -73,6 +73,18 @@ export default async (req: Request) => {
     if (a === "watch") return J({ started: await bg("lucky-watch-background", {}) })
     if (a === "wr") return J({ last: await st.get("lucky-watch-last", { type: "json" }), log: ((await st.get("lucky-watch", { type: "json" })) || [])[0] })
     if (a === "link") return J({ started: await bg("lucky-register-background", { mode: "link", shipDays: 2 }) })
+    if (a === "nvstop") {
+      // 네이버 상품 판매중지 (품절 공지): ids = 원상품번호들, go=1 이면 실제로
+      const out: any[] = []
+      for (const no of String(u.searchParams.get("ids") || "").split(",").filter(Boolean)) {
+        const r: any = await ncall("GET", `/v2/products/origin-products/${no}`)
+        const op = r.originProduct; const row: any = { no, name: op?.name, status: op?.statusType }
+        if (go && op && op.statusType !== "SUSPENSION") { op.statusType = "SUSPENSION"; const w: any = await ncall("PUT", `/v2/products/origin-products/${no}`, "", { originProduct: op, smartstoreChannelProduct: r.smartstoreChannelProduct }); row.res = JSON.stringify(w).slice(0, 60) }
+        out.push(row)
+      }
+      return J(out)
+    }
+    if (a === "nvlist") { const nv: any = (await st.get("lucky-naver", { type: "json" })) || { done: {} }; return J(Object.entries<any>(nv.done || {}).map(([id, d]) => ({ id, parts: Object.fromEntries(Object.entries<any>(d.parts || {}).map(([k, v]) => [k, v.originProductNo])) }))) }
     if (a === "nvorders") {
       // 네이버 주문: 동기화 후 네이버 주문 목록 (받는 사람 연락처는 빼고)
       const sync = await syncNaverOrders().catch((e: any) => ({ err: String(e?.message || e) }))
