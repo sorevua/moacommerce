@@ -108,6 +108,15 @@ export default async (req: Request) => {
       return J(out)
     }
     if (a === "nvget") { const r: any = await ncall("GET", `/v2/products/origin-products/${u.searchParams.get("no")}`); const op = r.originProduct; return J({ name: op.name, status: op.statusType, price: op.salePrice, stock: op.stockQuantity, leaf: op.leafCategoryId, images: op.images, opts: op.detailAttribute?.optionInfo, delivery: op.deliveryInfo, detailLen: String(op.detailContent || "").length, detail: String(op.detailContent || "").slice(0, 3000), attrs: op.detailAttribute?.productAttributes, origin: op.detailAttribute?.originAreaInfo, seo: op.detailAttribute?.seoInfo, tags: op.detailAttribute?.seoInfo?.sellerTags, notice: op.detailAttribute?.productInfoProvidedNotice, ch: r.smartstoreChannelProduct }) }
+    if (a === "up" && req.method === "POST") {
+      // 대표·상세 사진 올리기 (본문 = base64 jpg, text/plain): k = main2-날짜-시각
+      const k = String(u.searchParams.get("k"))
+      if (!/^main2-\d{8,14}-\d{10,16}$/.test(k)) return new Response("bad key", { status: 400, headers: { "access-control-allow-origin": "*" } })
+      const b64 = (await req.text()).replace(/^data:image\/\w+;base64,/, "")
+      const buf = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+      await pub().set(k + ".jpg", buf, { metadata: { type: "image/jpeg" } })
+      return new Response(JSON.stringify({ url: `${u.origin}/img/${k}.jpg`, bytes: buf.length }), { headers: { "content-type": "application/json", "access-control-allow-origin": "*" } })
+    }
     if (a === "cpstop") {
       // 쿠팡 옵션 판매중지 (품절): ids = vendorItemId 들
       const out: any[] = []
