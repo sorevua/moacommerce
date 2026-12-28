@@ -85,6 +85,20 @@ export default async (req: Request) => {
       return J(out)
     }
     if (a === "nvlist") { const nv: any = (await st.get("lucky-naver", { type: "json" })) || { done: {} }; return J(Object.entries<any>(nv.done || {}).map(([id, d]) => ({ id, parts: Object.fromEntries(Object.entries<any>(d.parts || {}).map(([k, v]) => [k, v.originProductNo])) }))) }
+    if (a === "nvscan") {
+      // 네이버 주문 상태 변경을 최근 7일치 하루씩 훑는다 (받는 사람 연락처·주소는 빼고)
+      const iso = (t: number) => new Date(t + 9 * 3600e3).toISOString().replace("Z", "+09:00")
+      const seen = new Map<string, any>()
+      for (let d = 0; d < 7; d++) {
+        const to = Date.now() - d * 86400e3, from = to - 86400e3
+        const r: any = await ncall("GET", "/v1/pay-order/seller/product-orders/last-changed-statuses", `lastChangedFrom=${encodeURIComponent(iso(from))}&lastChangedTo=${encodeURIComponent(iso(to))}`).catch((e: any) => ({ err: String(e?.message || e) }))
+        for (const x of r?.data?.lastChangeStatuses || []) seen.set(String(x.productOrderId), x)
+        if (r?.err) seen.set("err" + d, r)
+      }
+      const ids = [...seen.keys()].filter((k) => !k.startsWith("err"))
+      const det: any[] = ids.length ? (await ncall("POST", "/v1/pay-order/seller/product-orders/query", "", { productOrderIds: ids })).data || [] : []
+      return J({ changes: [...seen.values()], det: det.map((d: any) => ({ id: d.productOrder?.productOrderId, st: d.productOrder?.productOrderStatus, place: d.productOrder?.placeOrderStatus, name: d.productOrder?.productName, opt: d.productOrder?.productOption, optionCode: d.productOrder?.optionCode, productId: d.productOrder?.productId, qty: d.productOrder?.quantity, pay: d.productOrder?.totalPaymentAmount, paid: d.order?.paymentDate, zip: d.productOrder?.shippingAddress?.zipCode, due: d.productOrder?.shippingDueDate })) })
+    }
     if (a === "nvorders") {
       // 네이버 주문: 동기화 후 네이버 주문 목록 (받는 사람 연락처는 빼고)
       const sync = await syncNaverOrders().catch((e: any) => ({ err: String(e?.message || e) }))
