@@ -85,6 +85,16 @@ export default async (req: Request) => {
       return J(out)
     }
     if (a === "nvlist") { const nv: any = (await st.get("lucky-naver", { type: "json" })) || { done: {} }; return J(Object.entries<any>(nv.done || {}).map(([id, d]) => ({ id, parts: Object.fromEntries(Object.entries<any>(d.parts || {}).map(([k, v]) => [k, v.originProductNo])) }))) }
+    if (a === "jeju") {
+      // 제주담은귤(농가 직송) 네이버 주문: 업체 연결 + 발주서에 들어갈 값
+      const os = getStore({ name: "admin-orders", consistency: "strong" })
+      const o: any = await os.get(String(u.searchParams.get("id")), { type: "json" }); if (!o) return J({ err: "주문 없음" })
+      const v: any = await vendors.get("jeju-dameun", { type: "json" })
+      const kg = (String(o.marketProductName).match(/(\d+)kg/) || [])[1]
+      const vp = (v?.products || []).find((x: any) => kg && String(x.name).includes(kg + "kg"))
+      if (go && v && vp) { o.vendorId = v.id; o.productName = vp.name; o.market.needsMapping = false; o.updatedAt = new Date().toISOString(); await os.setJSON(o.id, o) }
+      return J({ order: o, vendor: { sender: v?.sender, order: v?.order, products: v?.products } })
+    }
     if (a === "nvscan") {
       // 네이버 주문 상태 변경을 최근 7일치 하루씩 훑는다 (받는 사람 연락처·주소는 빼고)
       const iso = (t: number) => new Date(t + 9 * 3600e3).toISOString().replace("Z", "+09:00")
