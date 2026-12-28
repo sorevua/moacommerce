@@ -117,6 +117,13 @@ export default async (req: Request) => {
       await pub().set(k + ".jpg", buf, { metadata: { type: "image/jpeg" } })
       return new Response(JSON.stringify({ url: `${u.origin}/img/${k}.jpg`, bytes: buf.length }), { headers: { "content-type": "application/json", "access-control-allow-origin": "*" } })
     }
+    if (a === "nvmodel") {
+      // 네이버 쇼핑 모델명을 상품명과 맞춘다
+      const no = String(u.searchParams.get("no")); const r: any = await ncall("GET", `/v2/products/origin-products/${no}`); const op = r.originProduct
+      op.detailAttribute.naverShoppingSearchInfo = { ...(op.detailAttribute.naverShoppingSearchInfo || {}), modelName: op.name }; op.detailAttribute.manufactureDefineNo = "MOA-NOJI"
+      const w: any = await ncall("PUT", `/v2/products/origin-products/${no}`, "", { originProduct: op, smartstoreChannelProduct: r.smartstoreChannelProduct })
+      return J({ no, model: op.name, r: JSON.stringify(w).slice(0, 80) })
+    }
     if (a === "cpstop") {
       // 쿠팡 옵션 판매중지 (품절): ids = vendorItemId 들
       const out: any[] = []
@@ -149,6 +156,8 @@ export default async (req: Request) => {
       op.detailAttribute.seoInfo = { pageTitle: name, metaDescription: "제주 서귀포 농가에서 바로 보내는 가성비 노지감귤. 5kg·10kg, 혼합과·중대과.", sellerTags: [{ code: 11189, text: "제주감귤" }, { code: 8512, text: "산지직송" }, { code: 11810, text: "제철과일" }, { code: 339357, text: "제주도감귤" }, { code: 306195, text: "당도높은" }] }
       const row = (k: string, v: string) => `<tr><th style="width:28%;text-align:left;padding:14px 10px;border-bottom:1px solid #e3cdb4;color:#b4511f;font-size:16px">${k}</th><td style="padding:14px 10px;border-bottom:1px solid #e3cdb4;color:#4a3a30;font-size:16px;line-height:1.6">${v}</td></tr>`
       op.detailContent = `<div style="text-align:center">${det.map((x) => `<img src="${x}" style="width:100%;max-width:860px;display:block;margin:0 auto" />`).join("")}<div style="max-width:860px;margin:0 auto;background:#f3e6d6;padding:36px 28px;box-sizing:border-box;text-align:left"><h3 style="margin:0 0 18px;font-size:26px;color:#3b2416">상품 안내</h3><table style="width:100%;border-collapse:collapse;border-top:1px solid #e3cdb4"><tbody>${row("혼합과", "2S~2L 크기가 섞여 들어갑니다 (소과~로얄과~중대과).")}${row("중대과", "L~2L, 큼직한 대과 위주로 담습니다.")}${row("산지", "제주특별자치도 서귀포시 남원읍 농가에서 직접 포장·발송합니다.")}${row("중량 기준", "표기된 중량은 상자를 포함한 무게입니다.")}${row("보관", "받으시면 바로 상자를 열어 상태를 확인하고, 서늘한 곳이나 냉장 보관해 주세요.")}${row("안내", "노지감귤 특성상 껍질에 흠집·얼룩이 있을 수 있고 크기·당도에 차이가 있습니다. 파손·변질은 수령 후 24시간 안에 사진과 함께 문의해 주세요.")}</tbody></table></div></div>`
+      op.detailAttribute.naverShoppingSearchInfo = { ...(op.detailAttribute.naverShoppingSearchInfo || {}), modelName: name }
+      op.detailAttribute.manufactureDefineNo = "MOA-NOJI"
       const ch = { ...t.smartstoreChannelProduct, channelProductName: name }
       if (!go) return J({ name, opts, min, imgs, det: det.length })
       const r: any = await ncall("POST", "/v2/products", "", { originProduct: op, smartstoreChannelProduct: ch }).catch((e: any) => ({ err: String(e?.message || e) }))
